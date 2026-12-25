@@ -1,12 +1,14 @@
 package com.dowan.portfolio.domain.post.service.impl;
 
+import com.dowan.portfolio.domain.post.dto.response.PostDetailResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostListResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostPageResponse;
 import com.dowan.portfolio.domain.post.entity.Post;
 import com.dowan.portfolio.domain.post.entity.PostTag;
-import com.dowan.portfolio.domain.post.repository.PostListRepository;
+import com.dowan.portfolio.domain.post.error.exception.PostNotFoundException;
+import com.dowan.portfolio.domain.post.repository.PostRepository;
 import com.dowan.portfolio.domain.post.repository.PostTagRepository;
-import com.dowan.portfolio.domain.post.service.PostListService;
+import com.dowan.portfolio.domain.post.service.PostService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,8 +20,8 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class PostListServiceImpl implements PostListService {
-    private final PostListRepository postListRepository;
+public class PostServiceImpl implements PostService {
+    private final PostRepository postRepository;
     private final PostTagRepository postTagRepository;
 
     @Transactional(readOnly = true)
@@ -27,7 +29,7 @@ public class PostListServiceImpl implements PostListService {
     public PostPageResponse findAll(int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
 
-        Page<Post> postPage = postListRepository.findByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
+        Page<Post> postPage = postRepository.findByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
 
         List<Post> posts = postPage.getContent();
 
@@ -42,11 +44,31 @@ public class PostListServiceImpl implements PostListService {
                     return PostListResponse.from(post, tagNames);
                 }).toList();
 
-        return PostPageResponse.from(
+        PostPageResponse response = PostPageResponse.from(
                 postListResponses,
                 postPage.getTotalElements(),
                 postPage.getTotalPages(),
-                postPage.getNumber()
-        );
+                postPage.getNumber());
+
+        return response;
+    }
+
+    @Transactional
+    @Override
+    public PostDetailResponse findById(Long id) {
+        postRepository.increaseViewCount(id);
+        
+        Post post = postRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(PostNotFoundException::new);
+
+        List<PostTag> postTags = postTagRepository.findAllByPost(post);
+
+        List<String> tagNames = postTags.stream()
+                .map(
+                pTag -> pTag.getTag().getName()
+        ).toList();
+
+        PostDetailResponse postDetailResponse = PostDetailResponse.from(post, tagNames);
+
+        return postDetailResponse;
     }
 }
