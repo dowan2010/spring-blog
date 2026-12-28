@@ -5,6 +5,7 @@ import com.dowan.portfolio.domain.post.dto.response.PostListResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostPageResponse;
 import com.dowan.portfolio.domain.post.entity.Post;
 import com.dowan.portfolio.domain.post.entity.PostTag;
+import com.dowan.portfolio.domain.post.error.exception.InvalidSearchKeywordException;
 import com.dowan.portfolio.domain.post.error.exception.PostNotFoundException;
 import com.dowan.portfolio.domain.post.repository.PostRepository;
 import com.dowan.portfolio.domain.post.repository.PostTagRepository;
@@ -31,15 +32,56 @@ public class PostServiceImpl implements PostService {
 
         Page<Post> postPage = postRepository.findByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
 
-        List<Post> posts = postPage.getContent();
+        PostPageResponse response = getPageResponse(postPage);
 
+        return response;
+    }
+
+    @Transactional
+    @Override
+    public PostDetailResponse findById(Long id) {
+        postRepository.increaseViewCount(id);
+
+        Post post = postRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(PostNotFoundException::new);
+
+        List<String> tagNames = getTagNames(post);
+
+        PostDetailResponse postDetailResponse = PostDetailResponse.from(post, tagNames);
+
+        return postDetailResponse;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PostPageResponse search(String query, int page, int size) {
+        if (query.isBlank()) {
+            throw new InvalidSearchKeywordException();
+        }
+
+
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<Post> postPage = postRepository.search(query, pageable);
+
+        PostPageResponse postPageResponse = getPageResponse(postPage);
+
+        return postPageResponse;
+    }
+
+    private List<String> getTagNames(Post post) {
+        List<PostTag> postTags = postTagRepository.findAllByPost(post);
+        List<String> tagNames = postTags.stream().map(
+                pTag -> pTag.getTag().getName()
+        ).toList();
+        return tagNames;
+    }
+
+    private PostPageResponse getPageResponse(Page<Post> postPage) {
+        List<Post> posts = postPage.getContent();
 
         List<PostListResponse> postListResponses = posts.stream()
                 .map(post -> {
-                    List<PostTag> postTag = postTagRepository.findAllByPost(post);
-                    List<String> tagNames = postTag.stream().map(
-                            pTag -> pTag.getTag().getName()
-                    ).toList();
+                    List<String> tagNames = getTagNames(post);
 
                     return PostListResponse.from(post, tagNames);
                 }).toList();
@@ -49,26 +91,6 @@ public class PostServiceImpl implements PostService {
                 postPage.getTotalElements(),
                 postPage.getTotalPages(),
                 postPage.getNumber());
-
         return response;
-    }
-
-    @Transactional
-    @Override
-    public PostDetailResponse findById(Long id) {
-        postRepository.increaseViewCount(id);
-        
-        Post post = postRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(PostNotFoundException::new);
-
-        List<PostTag> postTags = postTagRepository.findAllByPost(post);
-
-        List<String> tagNames = postTags.stream()
-                .map(
-                pTag -> pTag.getTag().getName()
-        ).toList();
-
-        PostDetailResponse postDetailResponse = PostDetailResponse.from(post, tagNames);
-
-        return postDetailResponse;
     }
 }

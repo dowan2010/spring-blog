@@ -31,4 +31,15 @@ public class PostController {
 
         return ApiResponse.ok(postDetailResponse);
     }
+
+    @GetMapping("/search")
+    public ApiResponse<PostPageResponse> search(
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        PostPageResponse postPageResponse = postService.search(query, page, size);
+
+        return ApiResponse.ok(postPageResponse);
+    }
 }
