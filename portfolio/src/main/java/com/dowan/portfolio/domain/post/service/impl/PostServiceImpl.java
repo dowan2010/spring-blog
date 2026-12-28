@@ -1,12 +1,15 @@
 package com.dowan.portfolio.domain.post.service.impl;
 
+import com.dowan.portfolio.domain.post.dto.response.CommentListResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostDetailResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostListResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostPageResponse;
+import com.dowan.portfolio.domain.post.entity.Comment;
 import com.dowan.portfolio.domain.post.entity.Post;
 import com.dowan.portfolio.domain.post.entity.PostTag;
 import com.dowan.portfolio.domain.post.error.exception.InvalidSearchKeywordException;
 import com.dowan.portfolio.domain.post.error.exception.PostNotFoundException;
+import com.dowan.portfolio.domain.post.repository.CommentRepository;
 import com.dowan.portfolio.domain.post.repository.PostRepository;
 import com.dowan.portfolio.domain.post.repository.PostTagRepository;
 import com.dowan.portfolio.domain.post.service.PostService;
@@ -24,6 +27,7 @@ import java.util.List;
 public class PostServiceImpl implements PostService {
     private final PostRepository postRepository;
     private final PostTagRepository postTagRepository;
+    private final CommentRepository commentRepository;
 
     @Transactional(readOnly = true)
     @Override
@@ -58,7 +62,6 @@ public class PostServiceImpl implements PostService {
             throw new InvalidSearchKeywordException();
         }
 
-
         Pageable pageable = PageRequest.of(page, size);
 
         Page<Post> postPage = postRepository.search(query, pageable);
@@ -66,6 +69,22 @@ public class PostServiceImpl implements PostService {
         PostPageResponse postPageResponse = getPageResponse(postPage);
 
         return postPageResponse;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<CommentListResponse> findCommentsByPostId(Long postId) {
+        if (postRepository.findByIdAndDeletedAtIsNull(postId).isEmpty()) {
+            throw new PostNotFoundException();
+        }
+
+        List<Comment> comments = commentRepository.findByPostIdOrderByCreatedAtAsc(postId);
+
+        List<CommentListResponse> commentListResponses = comments.stream()
+                .map(comment -> CommentListResponse.from(comment))
+                .toList();
+
+        return commentListResponses;
     }
 
     private List<String> getTagNames(Post post) {

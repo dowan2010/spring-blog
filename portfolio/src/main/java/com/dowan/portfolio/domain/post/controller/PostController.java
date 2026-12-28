@@ -1,11 +1,14 @@
 package com.dowan.portfolio.domain.post.controller;
 
+import com.dowan.portfolio.domain.post.dto.response.CommentListResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostDetailResponse;
 import com.dowan.portfolio.domain.post.dto.response.PostPageResponse;
 import com.dowan.portfolio.domain.post.service.PostService;
 import com.dowan.portfolio.global.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -41,5 +44,14 @@ public class PostController {
         PostPageResponse postPageResponse = postService.search(query, page, size);
 
         return ApiResponse.ok(postPageResponse);
+    }
+
+    @GetMapping("/{postId}/comments")
+    public ApiResponse<List<CommentListResponse>> findAllComments(
+            @PathVariable Long postId
+    ) {
+        List<CommentListResponse> commentListResponse = postService.findCommentsByPostId(postId);
+
+        return ApiResponse.ok(commentListResponse);
     }
 }
